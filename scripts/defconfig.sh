@@ -73,8 +73,8 @@ done
 grep -q "^CONFIG_PACKAGE_luci-app-rtl9617c-qos-v2_WITH_DPI=y" .config || \
   echo "::warning::QoS DPI 引擎未启用"
 
-# 确认 ddns-go / adguardhome / ddnsto 已启用
-for p in luci-app-ddns-go luci-app-adguardhome luci-app-ddnsto; do
+# 确认 ddns-go / ddnsto 已启用
+for p in luci-app-ddns-go luci-app-ddnsto; do
   grep -q "^CONFIG_PACKAGE_${p}=y" .config || \
     echo "::warning::${p} 未启用（检查源码源/包名是否正确）"
 done
