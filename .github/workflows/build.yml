@@ -176,6 +176,9 @@ jobs:
           CFG_HASH=$(cat "$GITHUB_WORKSPACE/configs/common.config" \
             "$GITHUB_WORKSPACE/configs/${{ matrix.profile }}.config" \
             "$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts" \
+            "$GITHUB_WORKSPACE/configs/ucode/mac80211.uc" \
+            "$GITHUB_WORKSPACE/configs/static/etc/config/system" \
+            "$GITHUB_WORKSPACE/configs/static/etc/config/luci" \
             "$GITHUB_WORKSPACE/scripts/diy-part1.sh" \
             "$GITHUB_WORKSPACE/scripts/diy-part2.sh" 2>/dev/null | sha256sum | cut -c1-10)
           BD_KEY="rtl9617c-${SOURCE_SLUG}-builddir-${SAFE_REF}-${COMMIT}-${{ matrix.key }}-${CFG_HASH}"
@@ -271,19 +274,29 @@ jobs:
           cd "$CACHE_ROOT"
           bash "$GITHUB_WORKSPACE/scripts/diy-part2.sh"
 
-      - name: Install fixed R10 DTS (WiFi LED)
+      - name: Install fixed config files (static, no scripts/patches)
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
           cd "$CACHE_ROOT"
+          # 1) R10 设备树：补 WiFi LED（完整文件固化，仅 R10）
           DTS="target/linux/rtl9617c/dts/rtl9617c-pt1570-r10-4ge.dts"
-          SRC="$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts"
-          if [ "$PROFILE" = "youhua_pt1570_r10_4ge" ] && [ -f "$SRC" ]; then
-            cp -f "$SRC" "$DTS"
-            echo "✅ 已用仓库固化的 R10 DTS 覆盖上游文件（含 WiFi LED 定义）"
+          SRC_DTS="$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts"
+          if [ "$PROFILE" = "youhua_pt1570_r10_4ge" ] && [ -f "$SRC_DTS" ]; then
+            cp -f "$SRC_DTS" "$DTS"
             grep -q 'LED_WLAN_5G' "$DTS" || { echo "::error::固化 DTS 缺少 WiFi LED 定义"; exit 1; }
-            # 缓存命中时强制 DTB 重新生成
+            echo "✅ R10 DTS 已固化（WiFi LED）"
             find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
+          fi
+          # 2) 无线配置生成器：默认 SSID 按 2.4G/5G 区分 + 国家码 CN（完整文件固化）
+          UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+          SRC_UC="$GITHUB_WORKSPACE/configs/ucode/mac80211.uc"
+          if [ -f "$SRC_UC" ] && [ -f "$UC" ]; then
+            cp -f "$SRC_UC" "$UC"
+            grep -q 'ImmortalWrt_2.4G' "$UC" || { echo "::error::固化 mac80211.uc 缺少 SSID 区分"; exit 1; }
+            echo "✅ mac80211.uc 已固化（SSID 区分 + 国家码 CN）"
+          else
+            echo "::error::未找到 $UC 或固化文件 $SRC_UC"; exit 1
           fi
 
       - name: Validate configuration
