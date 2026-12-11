@@ -270,6 +270,13 @@ jobs:
           cd "$CACHE_ROOT"
           bash "$GITHUB_WORKSPACE/scripts/diy-part2.sh"
 
+      - name: Patch R10 WiFi LED (upstream DTS fix)
+        run: |
+          cd "$CACHE_ROOT"
+          bash "$GITHUB_WORKSPACE/scripts/patch-r10-wifi-led.sh"
+          # 保证缓存命中时 DTS 改动也能触发 dtb 重新生成
+          find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
+
       - name: Validate configuration
         run: |
           cd "$CACHE_ROOT"
