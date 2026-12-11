@@ -138,6 +138,40 @@ UCEOF
 chmod +x files/etc/uci-defaults/96-wifi-5g-cn
 echo "✅ uci-defaults 5G WiFi 脚本已写入"
 
+# 2c. 首次开机让 2.4G / 5G 默认 SSID 带频段后缀，便于区分。
+#     仅当两个频段同名（出厂默认）才改；用户自定义过就不动。
+cat > files/etc/uci-defaults/94-wifi-ssid-split <<'UCEOF'
+#!/bin/sh
+[ -f /etc/config/wireless ] || exit 0
+
+get_band() {
+  local dev="$1" band hwmode
+  band=$(uci -q get "wireless.$dev.band" 2>/dev/null)
+  hwmode=$(uci -q get "wireless.$dev.hwmode" 2>/dev/null)
+  [ "$band" = "5g" ] && { echo 5g; return; }
+  [ "$hwmode" = "11a" ] && { echo 5g; return; }
+  echo 2g
+}
+
+iface2=""; iface5=""; ssid2=""; ssid5=""
+for iface in $(uci -q show wireless 2>/dev/null | grep -F '=wifi-iface' | cut -d. -f2 | cut -d= -f1); do
+  dev=$(uci -q get "wireless.$iface.device")
+  band=$(get_band "$dev")
+  ssid=$(uci -q get "wireless.$iface.ssid")
+  if [ "$band" = "5g" ]; then iface5="$iface"; ssid5="$ssid"; else iface2="$iface"; ssid2="$ssid"; fi
+done
+
+[ -n "$iface2" ] && [ -n "$iface5" ] || exit 0
+[ "$ssid2" = "$ssid5" ] || exit 0   # 已区分过就不动
+base="$ssid2"; [ -n "$base" ] || base="OpenWrt"
+uci -q set "wireless.$iface2.ssid=${base}_2.4G"
+uci -q set "wireless.$iface5.ssid=${base}_5G"
+uci -q commit wireless
+exit 0
+UCEOF
+chmod +x files/etc/uci-defaults/94-wifi-ssid-split
+echo "✅ uci-defaults 2.4G/5G SSID 区分脚本已写入"
+
 if grep -qE '^CONFIG_PACKAGE_(wpad-basic|hostapd-basic)=y' .config 2>/dev/null; then
   echo "::warning::检测到精简版 wpad/hostapd-basic，160MHz 可能不支持"
 fi
