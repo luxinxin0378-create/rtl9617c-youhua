@@ -1,0 +1,5 @@
+
+config core 'main'
+	option lang 'zh-cn'
+	option mediaurlbase '/luci-static/argon'
+	option resourcebase '/luci-static/resources'
