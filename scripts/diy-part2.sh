@@ -1,9 +1,9 @@
 #!/bin/bash
 # ================================================================
-# diy-part2.sh —— 默认值定制
-#   1) 时区 CST-8 / Asia/Shanghai（含升级保留配置的 uci-defaults）
-#   2) 5G WiFi：CN / auto / HE160（不支持 160MHz 时回落）
-#   3) LuCI 默认语言设为简体中文（zh-cn）
+# diy-part2.sh —— 默认值定制（纯静态固化，无开机脚本、无补丁）
+#   1) 时区/语言：直接固化 /etc/config/system、/etc/config/luci
+#   2) WiFi 默认 SSID/国家码：由固化的 mac80211.uc 决定（见 build.yml）
+#   3) WiFi LED：由固化的 R10 DTS 决定（见 build.yml）
 #   4) 固件版本追加作者与构建时间
 #
 # 运行目录：上游源码根目录；时机：.config 已写入、make defconfig 之前。
@@ -26,40 +26,16 @@ echo "5G: country=$WIFI_5G_COUNTRY channel=$WIFI_5G_CHANNEL htmode=$WIFI_5G_HTMO
 echo "作者: $FW_AUTHOR"
 echo "=========================================="
 
-# 1. 首次开机生成的 /etc/config/system
-CFG="package/base-files/files/bin/config_generate"
-if [ -f "$CFG" ]; then
-  sed -i "s/option timezone.*/option timezone 'CST-8'/" "$CFG"
-  sed -i "s/option zonename.*/option zonename 'Asia\/Shanghai'/" "$CFG"
-  echo "✅ config_generate 默认时区 -> CST-8 / Asia/Shanghai"
-else
-  echo "::warning::未找到 $CFG，跳过"
+# 1. 静态固化时区/语言配置（无开机脚本）
+mkdir -p files/etc/config
+if [ -f "$GITHUB_WORKSPACE/configs/static/etc/config/system" ]; then
+  cp -f "$GITHUB_WORKSPACE/configs/static/etc/config/system" files/etc/config/system
+  echo "✅ 静态固化 /etc/config/system（时区 CST-8）"
 fi
-
-mkdir -p files/etc/uci-defaults
-cat > files/etc/uci-defaults/99-timezone-cn <<'EOF'
-#!/bin/sh
-uci -q batch <<'UCI'
-set system.@system[0].zonename='Asia/Shanghai'
-set system.@system[0].timezone='CST-8'
-commit system
-UCI
-exit 0
-EOF
-chmod +x files/etc/uci-defaults/99-timezone-cn
-echo "✅ uci-defaults 时区脚本已写入"
-
-# 语言：首次开机把 LuCI 默认语言设为简体中文（保留配置升级也生效）
-cat > files/etc/uci-defaults/95-language-cn <<'EOF'
-#!/bin/sh
-# 确保 luci core 段存在（首次开机配置可能未生成）
-uci -q get luci.@core[0].lang >/dev/null 2>&1 || uci -q add luci core
-uci -q set luci.@core[0].lang='zh-cn'
-uci -q commit luci
-exit 0
-EOF
-chmod +x files/etc/uci-defaults/95-language-cn
-echo "✅ uci-defaults 默认语言 -> zh-cn"
+if [ -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" ]; then
+  cp -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" files/etc/config/luci
+  echo "✅ 静态固化 /etc/config/luci（语言 zh-cn + Argon 主题）"
+fi
 
 # 时区数据库与无线工具（供 LuCI 与运行期能力检测使用）
 if [ -f .config ]; then
@@ -69,108 +45,6 @@ if [ -f .config ]; then
     echo "✅ $pkg 已加入 .config"
   done
 fi
-
-# 2a. 编译期：把无线 detect 脚本的 5G 默认信道改为 auto（best effort）
-DETECT_SCRIPT=""
-for cand in \
-  "package/kernel/mac80211/files/lib/wifi/mac80211.sh" \
-  "package/kernel/mac80211/files/lib/wifi/mac80211.uc" \
-  "package/network/services/hostapd/files/lib/wifi/mac80211.sh"; do
-  [ -f "$cand" ] && { DETECT_SCRIPT="$cand"; break; }
-done
-if [ -n "$DETECT_SCRIPT" ]; then
-  sed -i "s/option channel '36'/option channel 'auto'/g; s/option channel='36'/option channel='auto'/g" "$DETECT_SCRIPT"
-  echo "✅ detect 脚本 5G 默认信道 -> auto ($DETECT_SCRIPT)"
-else
-  echo "::warning::未找到无线 detect 脚本，由 uci-defaults 兜底"
-fi
-
-# 2b. 运行期：首启强制刷 5G 国家码/信道/频宽，保留配置升级也生效
-cat > files/etc/uci-defaults/96-wifi-5g-cn <<UCEOF
-#!/bin/sh
-COUNTRY='$WIFI_5G_COUNTRY'
-CHANNEL='$WIFI_5G_CHANNEL'
-HTMODE='$WIFI_5G_HTMODE'
-FALLBACK='$WIFI_5G_FALLBACK'
-
-log() { logger -t wifi-5g "\$@"; }
-
-[ -f /etc/config/wireless ] || { command -v wifi >/dev/null 2>&1 && wifi config >/dev/null 2>&1; }
-[ -f /etc/config/wireless ] || { log "未找到 /etc/config/wireless，跳过"; exit 0; }
-
-support_160() {
-  local phy="\$1"
-  [ -z "\$phy" ] && return 1
-  command -v iw >/dev/null 2>&1 || return 1
-  iw phy "\$phy" info 2>/dev/null | grep -qE '160 MHz|80\+80 MHz' || return 1
-  return 0
-}
-
-changed=0
-for dev in \$(uci -q show wireless 2>/dev/null | grep -F '=wifi-device' | cut -d. -f2 | cut -d= -f1); do
-  band=\$(uci -q get wireless.\$dev.band 2>/dev/null)
-  hwmode=\$(uci -q get wireless.\$dev.hwmode 2>/dev/null)
-  if [ "\$band" != "5g" ]; then
-    [ -z "\$band" ] && [ "\$hwmode" = "11a" ] || continue
-  fi
-
-  ht="\$HTMODE"
-  phy=\$(uci -q get wireless.\$dev.phy 2>/dev/null)
-  if [ -n "\$phy" ] && ! support_160 "\$phy"; then
-    ht="\$FALLBACK"
-    log "\$dev：不支持 160MHz，回落为 \$ht"
-  fi
-
-  uci -q set wireless.\$dev.country="\$COUNTRY"
-  uci -q set wireless.\$dev.country_ie='1'
-  uci -q set wireless.\$dev.channel="\$CHANNEL"
-  uci -q set wireless.\$dev.htmode="\$ht"
-  log "\$dev：country=\$COUNTRY channel=\$CHANNEL htmode=\$ht"
-  changed=1
-done
-
-if [ "\$changed" = "1" ]; then
-  uci -q commit wireless
-  command -v wifi >/dev/null 2>&1 && wifi reload >/dev/null 2>&1 || true
-fi
-exit 0
-UCEOF
-chmod +x files/etc/uci-defaults/96-wifi-5g-cn
-echo "✅ uci-defaults 5G WiFi 脚本已写入"
-
-# 2c. 首次开机让 2.4G / 5G 默认 SSID 带频段后缀，便于区分。
-#     仅当两个频段同名（出厂默认）才改；用户自定义过就不动。
-cat > files/etc/uci-defaults/94-wifi-ssid-split <<'UCEOF'
-#!/bin/sh
-[ -f /etc/config/wireless ] || exit 0
-
-get_band() {
-  local dev="$1" band hwmode
-  band=$(uci -q get "wireless.$dev.band" 2>/dev/null)
-  hwmode=$(uci -q get "wireless.$dev.hwmode" 2>/dev/null)
-  [ "$band" = "5g" ] && { echo 5g; return; }
-  [ "$hwmode" = "11a" ] && { echo 5g; return; }
-  echo 2g
-}
-
-iface2=""; iface5=""; ssid2=""; ssid5=""
-for iface in $(uci -q show wireless 2>/dev/null | grep -F '=wifi-iface' | cut -d. -f2 | cut -d= -f1); do
-  dev=$(uci -q get "wireless.$iface.device")
-  band=$(get_band "$dev")
-  ssid=$(uci -q get "wireless.$iface.ssid")
-  if [ "$band" = "5g" ]; then iface5="$iface"; ssid5="$ssid"; else iface2="$iface"; ssid2="$ssid"; fi
-done
-
-[ -n "$iface2" ] && [ -n "$iface5" ] || exit 0
-[ "$ssid2" = "$ssid5" ] || exit 0   # 已区分过就不动
-base="$ssid2"; [ -n "$base" ] || base="OpenWrt"
-uci -q set "wireless.$iface2.ssid=${base}_2.4G"
-uci -q set "wireless.$iface5.ssid=${base}_5G"
-uci -q commit wireless
-exit 0
-UCEOF
-chmod +x files/etc/uci-defaults/94-wifi-ssid-split
-echo "✅ uci-defaults 2.4G/5G SSID 区分脚本已写入"
 
 if grep -qE '^CONFIG_PACKAGE_(wpad-basic|hostapd-basic)=y' .config 2>/dev/null; then
   echo "::warning::检测到精简版 wpad/hostapd-basic，160MHz 可能不支持"
