@@ -179,10 +179,6 @@ jobs:
             "$GITHUB_WORKSPACE/configs/${{ matrix.profile }}.config" \
             "$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts" \
             "$GITHUB_WORKSPACE/configs/ucode/mac80211.uc" \
-            "$GITHUB_WORKSPACE/configs/static/etc/config/system" \
-            "$GITHUB_WORKSPACE/configs/static/pt1500/etc/config/system" \
-            "$GITHUB_WORKSPACE/configs/static/h10/etc/config/system" \
-            "$GITHUB_WORKSPACE/configs/static/r10/etc/config/system" \
             "$GITHUB_WORKSPACE/configs/static/etc/config/luci" \
             "$GITHUB_WORKSPACE/scripts/diy-part1.sh" \
             "$GITHUB_WORKSPACE/scripts/diy-part2.sh" 2>/dev/null | sha256sum | cut -c1-10)
@@ -293,29 +289,10 @@ jobs:
             echo "✅ R10 DTS 已固化（WiFi LED）"
             find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
           fi
-          # 1c) 面板灯：按机型固化带 LED trigger 的 system 配置（无开机脚本）
-          #     PT1500-H10/H01 → pt1500；H10-CU/CT → h10；R10 → r10
-          SYS_DIR="$GITHUB_WORKSPACE/configs/static"
-          case "$PROFILE" in
-            youhua_pt1500_h10_2p5g|youhua_pt1500_h01_2p5g)
-              SYS_VARIANT="pt1500" ;;
-            youhua_pt1570_h10_cu_2p5g|youhua_pt1570_h10_ct_2p5g)
-              SYS_VARIANT="h10" ;;
-            youhua_pt1570_r10_4ge)
-              SYS_VARIANT="r10" ;;
-            *)
-              SYS_VARIANT="" ;;
-          esac
-          if [ -n "$SYS_VARIANT" ]; then
-            SRC_SYS="$SYS_DIR/$SYS_VARIANT/etc/config/system"
-            [ -f "$SRC_SYS" ] || { echo "::error::未找到 $SYS_VARIANT system 固化文件"; exit 1; }
-            cp -f "$SRC_SYS" "files/etc/config/system"
-            grep -q "config led" "files/etc/config/system" || { echo "::error::$SYS_VARIANT system 缺少 LED 段"; exit 1; }
-            grep -q "LED_PPP_G" "files/etc/config/system" || { echo "::error::$SYS_VARIANT system 缺少 WAN 灯"; exit 1; }
-            echo "✅ $SYS_VARIANT 面板灯已固化（system netdev trigger，无开机脚本）"
-          else
-            echo "::warning::PROFILE=$PROFILE 未匹配 LED 固化变体，沿用基础 system"
-          fi
+          # 1c) 网口面板灯：遵循 OpenWrt 标准机制 —— 不固化 /etc/config/system，
+          #     由首次开机的 config_generate → board.d/01_leds 按机型自动生成
+          #     netdev trigger（作者方案，自动跟随上游映射，零维护）。
+          #     见 diy-part2.sh：时区/NTP 改为编译期固化进 config_generate。
           # 2) 无线配置生成器：默认 SSID 按机型命名 + 2.4G/5G 区分 + 国家码 CN（完整文件固化）
           UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
           SRC_UC="$GITHUB_WORKSPACE/configs/ucode/mac80211.uc"

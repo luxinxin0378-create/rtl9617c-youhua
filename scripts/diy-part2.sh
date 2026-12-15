@@ -1,11 +1,16 @@
 #!/bin/bash
 # ================================================================
-# diy-part2.sh —— 默认值定制（纯静态固化，无开机脚本、无补丁）
-#   1) 时区/语言：直接固化 /etc/config/system、/etc/config/luci
-#   2) WiFi 默认 SSID/国家码：由固化的 mac80211.uc 决定（见 build.yml）
-#   3) WiFi LED：由固化的 R10 DTS 决定（见 build.yml）
-#   4) 固件版本追加作者与构建时间
+# diy-part2.sh —— 默认值定制（编译期固化，无开机脚本、无补丁）
+#   1) 时区/NTP：固化到 config_generate（编译期 sed，一次性）
+#      —— 不再固化 /etc/config/system，以免其非空导致 config_generate
+#         提前 exit 0、阻断 board.d/01_leds 生成网口灯 trigger
+#   2) 语言：固化 /etc/config/luci（不影响 config_generate）
+#   3) WiFi 默认 SSID/国家码：由固化的 mac80211.uc 决定（见 build.yml）
+#   4) WiFi LED：由固化的 R10 DTS 决定（见 build.yml）
+#   5) 固件版本追加作者与构建时间
 #
+# 网口灯遵循 OpenWrt 标准机制：首次开机 config_generate 调用
+# board.d/01_leds，按 board_name 自动生成 netdev trigger（作者方案）。
 # 运行目录：上游源码根目录；时机：.config 已写入、make defconfig 之前。
 # 写入 .config 的 CONFIG_PACKAGE_* 会由随后的 defconfig 展开。
 # ================================================================
@@ -26,12 +31,26 @@ echo "5G: country=$WIFI_5G_COUNTRY channel=$WIFI_5G_CHANNEL htmode=$WIFI_5G_HTMO
 echo "作者: $FW_AUTHOR"
 echo "=========================================="
 
-# 1. 静态固化时区/语言配置（无开机脚本）
-mkdir -p files/etc/config
-if [ -f "$GITHUB_WORKSPACE/configs/static/etc/config/system" ]; then
-  cp -f "$GITHUB_WORKSPACE/configs/static/etc/config/system" files/etc/config/system
-  echo "✅ 静态固化 /etc/config/system（时区 CST-8）"
+# 1a. 时区/NTP：编译期固化到 config_generate（首次开机生成 /etc/config/system 时用）
+#     关键：不固化 /etc/config/system 本身，否则 config_generate 第14行
+#     [ -s network -a -s system ] && exit 0 会提前退出，01_leds 无法生成网口灯。
+CFG_GEN="package/base-files/files/bin/config_generate"
+if [ -f "$CFG_GEN" ]; then
+  sed -i "s/set system\.@system\[-1\]\.timezone='GMT0'/set system.@system[-1].timezone='CST-8'/" "$CFG_GEN"
+  sed -i "s/set system\.@system\[-1\]\.zonename='UTC'/set system.@system[-1].zonename='Asia\/Shanghai'/" "$CFG_GEN"
+  sed -i "s/set system\.@system\[-1\]\.log_size='128'/set system.@system[-1].log_size='64'/" "$CFG_GEN"
+  # NTP：阿里 + 谷歌，去掉 apple/cloudflare/pool
+  sed -i "s/add_list system\.ntp\.server='time\.apple\.com'/add_list system.ntp.server='ntp.aliyun.com'/" "$CFG_GEN"
+  sed -i "s/add_list system\.ntp\.server='time1\.google\.com'/add_list system.ntp.server='time.google.com'/" "$CFG_GEN"
+  sed -i "/add_list system\.ntp\.server='time\.cloudflare\.com'/d; /add_list system\.ntp\.server='pool\.ntp\.org'/d" "$CFG_GEN"
+  grep -q "timezone='CST-8'" "$CFG_GEN" || { echo "::error::config_generate 时区固化失败"; exit 1; }
+  echo "✅ config_generate 时区 CST-8 / NTP 阿里+谷歌 已固化（编译期，无开机脚本）"
+else
+  echo "::warning::未找到 $CFG_GEN，跳过时区固化"
 fi
+
+# 1b. 语言/主题：固化 /etc/config/luci（不涉及 config_generate 的 exit 条件，安全）
+mkdir -p files/etc/config
 if [ -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" ]; then
   cp -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" files/etc/config/luci
   echo "✅ 静态固化 /etc/config/luci（语言 zh-cn + Argon 主题）"
