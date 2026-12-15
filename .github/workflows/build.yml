@@ -178,6 +178,9 @@ jobs:
           CFG_HASH=$(cat "$GITHUB_WORKSPACE/configs/common.config" \
             "$GITHUB_WORKSPACE/configs/${{ matrix.profile }}.config" \
             "$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts" \
+            "$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-h10-cu.dts" \
+            "$GITHUB_WORKSPACE/configs/phy/rtl9617c_gphy.c" \
+            "$GITHUB_WORKSPACE/configs/phy/rtl9617c_gphy_patches.h" \
             "$GITHUB_WORKSPACE/configs/ucode/mac80211.uc" \
             "$GITHUB_WORKSPACE/configs/static/etc/config/system" \
             "$GITHUB_WORKSPACE/configs/static/etc/config/luci" \
@@ -289,6 +292,23 @@ jobs:
             grep -q 'LED_WLAN_5G' "$DTS" || { echo "::error::固化 DTS 缺少 WiFi LED 定义"; exit 1; }
             echo "✅ R10 DTS 已固化（WiFi LED）"
             find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
+          fi
+          # 1b) H10-CU 设备树 + GPHY 驱动：修复 lan3/lan4 (PHYAD 3/4) link-up
+          #     （完整文件固化，仅 H10-CU；其余机型行为完全不变）
+          CU_DTS="target/linux/rtl9617c/dts/rtl9617c-pt1570-h10-cu.dts"
+          SRC_CU_DTS="$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-h10-cu.dts"
+          GPHY_C="target/linux/rtl9617c/files-6.18/drivers/net/phy/rtl9617c_gphy.c"
+          SRC_GPHY_C="$GITHUB_WORKSPACE/configs/phy/rtl9617c_gphy.c"
+          GPHY_H="target/linux/rtl9617c/files-6.18/drivers/net/phy/rtl9617c_gphy_patches.h"
+          SRC_GPHY_H="$GITHUB_WORKSPACE/configs/phy/rtl9617c_gphy_patches.h"
+          if [ "$PROFILE" = "youhua_pt1570_h10_cu_2p5g" ]; then
+            cp -f "$SRC_CU_DTS" "$CU_DTS"
+            grep -q 'realtek,per-port-patch-reapply' "$CU_DTS" || { echo "::error::H10-CU DTS 缺少 GPHY 修复开关"; exit 1; }
+            cp -f "$SRC_GPHY_C" "$GPHY_C"
+            cp -f "$SRC_GPHY_H" "$GPHY_H"
+            grep -q 'rtl9617c_gphy_reapply_port_patch' "$GPHY_C" || { echo "::error::GPHY 驱动缺少 per-port 修复"; exit 1; }
+            echo "✅ H10-CU DTS + GPHY 驱动已固化（lan3/lan4 link 修复）"
+            find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' -o -name 'rtl9617c_gphy*.o' -o -name 'rtl9617c_gphy*.ko' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
           fi
           # 2) 无线配置生成器：默认 SSID 按 2.4G/5G 区分 + 国家码 CN（完整文件固化）
           UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
