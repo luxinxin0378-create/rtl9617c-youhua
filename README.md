@@ -16,7 +16,7 @@
 
 ## 已固化修复（无开机脚本）
 
-- **R10**：补全 Wi-Fi 5G/2.4G 面板灯设备树定义；默认 SSID 区分 2.4G/5G、国家码 CN；静态中文/时区配置。
+- **R10**：补全 Wi-Fi 5G/2.4G 面板灯设备树定义；网口 1-4 面板灯以静态 `config led` 固化到 `/etc/config/system`（netdev trigger，无开机脚本）；默认 SSID 区分 2.4G/5G、国家码 CN；静态中文/时区配置。
 - **H10-CU**：`lan3`/`lan4`（GPHY PHYAD 3/4）掉线/灯不亮问题，采用上游官方驱动修复（commit `53eec620`，对齐 OEM GPHY 初始化：ocp_timeout 0x1f→0xff、补齐 32 条 SRAM patch + 61 条 MCU 电压 patch、OTP 校准顺序调整）。本仓库已移除早期的实验性自定义修复，完全跟随上游官方驱动。
 
 ## 内置插件

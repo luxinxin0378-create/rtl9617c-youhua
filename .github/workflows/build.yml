@@ -180,6 +180,7 @@ jobs:
             "$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts" \
             "$GITHUB_WORKSPACE/configs/ucode/mac80211.uc" \
             "$GITHUB_WORKSPACE/configs/static/etc/config/system" \
+            "$GITHUB_WORKSPACE/configs/static/r10/etc/config/system" \
             "$GITHUB_WORKSPACE/configs/static/etc/config/luci" \
             "$GITHUB_WORKSPACE/scripts/diy-part1.sh" \
             "$GITHUB_WORKSPACE/scripts/diy-part2.sh" 2>/dev/null | sha256sum | cut -c1-10)
@@ -289,6 +290,15 @@ jobs:
             grep -q 'LED_WLAN_5G' "$DTS" || { echo "::error::固化 DTS 缺少 WiFi LED 定义"; exit 1; }
             echo "✅ R10 DTS 已固化（WiFi LED）"
             find build_dir -path '*rtl9617c*' -type f \( -name '*.dtb' -o -name '*.dtb.o' \) -print0 2>/dev/null | xargs -0 -r rm -f || true
+          fi
+          # 1c) R10 网口面板灯：固化带 LED trigger 的 system 配置（仅 R10）
+          SRC_R10_SYS="$GITHUB_WORKSPACE/configs/static/r10/etc/config/system"
+          if [ "$PROFILE" = "youhua_pt1570_r10_4ge" ]; then
+            [ -f "$SRC_R10_SYS" ] || { echo "::error::未找到 R10 system 固化文件"; exit 1; }
+            cp -f "$SRC_R10_SYS" "files/etc/config/system"
+            grep -q "config led" "files/etc/config/system" || { echo "::error::R10 system 缺少 LED 段"; exit 1; }
+            grep -q "LED_EPHY3" "files/etc/config/system" || { echo "::error::R10 system 缺少网口灯映射"; exit 1; }
+            echo "✅ R10 网口灯已固化（system netdev trigger，无开机脚本）"
           fi
           # 2) 无线配置生成器：默认 SSID 按 2.4G/5G 区分 + 国家码 CN（完整文件固化）
           UC="package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
