@@ -16,7 +16,12 @@
 
 ## 已固化修复（无开机脚本）
 
-- **R10**：补全 Wi-Fi 5G/2.4G 面板灯设备树定义；网口 1-4 面板灯以静态 `config led` 固化到 `/etc/config/system`（netdev trigger，无开机脚本）；默认 SSID 区分 2.4G/5G、国家码 CN；静态中文/时区配置。
+- **全部机型**：默认 Wi-Fi SSID 按机型命名（`PT1500-H10_2.4G`/`_5G`、`PT1570-R10_2.4G`、`PT1570-H10-CU_5G` 等），国家码 CN；通过编译期固化 `mac80211.uc` 实现，无开机脚本。
+- **面板灯（全部机型）**：因静态 `/etc/config/system` 会抹掉 `01_leds` 生成的 netdev trigger，已将各机型网口/WAN 灯以静态 `config led` 固化，无开机脚本。映射遵循上游 `01_leds`：
+  - PT1500-H10/H01：WAN→LED_PPP_G、lan2→EPHY1、lan3→EPHY2、lan4→EPHY3（lan1 为 2.5G，由 RTL8221B LED 引擎驱动）
+  - H10-CU/CT：WAN→LED_PPP_G、lan1→EPHY0、lan2→EPHY1、lan3→EPHY2、lan4→EPHY3
+  - R10：WAN→LED_PPP_G、lan1→EPHY3、lan2→EPHY2、lan3→EPHY1、lan4→EPHY0（反序）
+- **R10**：另补全 Wi-Fi 5G/2.4G 面板灯设备树定义。
 - **H10-CU**：`lan3`/`lan4`（GPHY PHYAD 3/4）掉线/灯不亮问题，采用上游官方驱动修复（commit `53eec620`，对齐 OEM GPHY 初始化：ocp_timeout 0x1f→0xff、补齐 32 条 SRAM patch + 61 条 MCU 电压 patch、OTP 校准顺序调整）。本仓库已移除早期的实验性自定义修复，完全跟随上游官方驱动。
 
 ## 内置插件

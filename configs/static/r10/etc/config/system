@@ -15,8 +15,16 @@ config timeserver 'ntp'
 	list server 'ntp.aliyun.com'
 	list server 'time.google.com'
 
-# R10 网口面板灯：静态固化 netdev trigger（无开机脚本）
-# 映射遵循上游 01_leds：lan1→LED_EPHY3、lan2→LED_EPHY2、lan3→LED_EPHY1、lan4→LED_EPHY0
+# R10 面板灯：静态固化 netdev trigger（无开机脚本）
+# 映射遵循上游 01_leds：WAN→LED_PPP_G；lan1→LED_EPHY3、lan2→LED_EPHY2、
+#                        lan3→LED_EPHY1、lan4→LED_EPHY0（反序）
+config led
+	option name 'WAN'
+	option sysfs 'LED_PPP_G'
+	option trigger 'netdev'
+	option dev 'pppoe-wan'
+	option mode 'link'
+
 config led
 	option name 'LAN1'
 	option sysfs 'LED_EPHY3'

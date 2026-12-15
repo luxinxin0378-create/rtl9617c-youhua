@@ -100,12 +100,14 @@ for (let phy_name, phy in wlan) {
 		band_name = lc(band_name);
 
 		let country, encryption, defaults, num_global_macaddr;
-		let default_ssid = "ImmortalWrt";
+		// 机型名由编译期固化替换（__MODEL_SSID__ -> 如 PT1570-R10）
+		let model_ssid = "__MODEL_SSID__";
+		let default_ssid = model_ssid;
 		let default_country = "CN";
 		if (band_name == "2g")
-			default_ssid = "ImmortalWrt_2.4G";
+			default_ssid = model_ssid + "_2.4G";
 		else if (band_name == "5g")
-			default_ssid = "ImmortalWrt_5G";
+			default_ssid = model_ssid + "_5G";
 		else if (band_name == "6g")
 			default_country = "00";
 		if (band_name == '6g') {
