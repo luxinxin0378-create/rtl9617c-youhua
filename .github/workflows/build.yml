@@ -237,7 +237,16 @@ jobs:
       - name: Update & install feeds
         run: |
           cd "$CACHE_ROOT"
-          ./scripts/feeds update -a
+          # ddnsto 官方源：linkease/nas-packages（主程序）+ nas-packages-luci（中文 LuCI）
+          grep -q '^src-git nas ' feeds.conf.default || \
+            echo 'src-git nas https://github.com/linkease/nas-packages.git;master' >> feeds.conf.default
+          grep -q '^src-git nas_luci ' feeds.conf.default || \
+            echo 'src-git nas_luci https://github.com/linkease/nas-packages-luci.git;main' >> feeds.conf.default
+          for i in 1 2 3; do
+            ./scripts/feeds update -a && break
+            [ "$i" = 3 ] && exit 1
+            sleep 5
+          done
           ./scripts/feeds install -a
 
       - name: Index local QModem feed
