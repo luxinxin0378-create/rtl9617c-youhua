@@ -32,7 +32,7 @@ while :; do
   [ "$count" = "0" ] && break
 
   printf '%s' "$resp" | jq -r --arg p "$PREFIX" --arg k "$KEEP_TAG" \
-    '.[] | select(.tag_name | startswith($p)) | select(.tag_name != $k) | .id' \
+    '.[] | select(.tag_name | test("^" + ($p | gsub("[.]";"\\.")) + "-[0-9]{8}-")) | select(.tag_name != $k) | .id' \
     2>/dev/null | while read -r rid; do
       [ -z "$rid" ] && continue
       # 已经是预发布的跳过（省 API 调用）
