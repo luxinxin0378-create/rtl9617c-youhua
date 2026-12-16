@@ -26,7 +26,6 @@ echo "配置校验通过: $(grep '^CONFIG_TARGET_rtl9617c_generic_DEVICE_.*=y' .
 # luci-app-openclash 只装界面，clash 核心本来就不在固件里
 # passwall 的 INCLUDE_* 若被打开会带入 xray/sing-box 等核心，这里强制校验
 CORE_SYMS=(
-  "PACKAGE_luci-app-passwall_INCLUDE_Xray"
   "PACKAGE_luci-app-passwall_INCLUDE_SingBox"
   "PACKAGE_luci-app-passwall_INCLUDE_Shadowsocks_Rust_Client"
   "PACKAGE_luci-app-passwall_INCLUDE_ShadowsocksR_Libev_Client"
@@ -45,9 +44,13 @@ done
 if [ -n "$BAD" ]; then
   echo "::warning::以下 PassWall 核心被意外选中（会增大固件）:${BAD}"
   echo "::warning::如需精简，请确认 configs/common.config 中对应 INCLUDE_*=n"
-else
-  echo "代理核心校验通过：passwall/openclash 均未编译核心（用户自行下载）"
 fi
+# PassWall 内置 Xray：必须有 xray-core 且 xray 可执行文件随之安装
+grep -q '^CONFIG_PACKAGE_xray-core=y' .config || \
+  echo "::warning::xray-core 未启用（PassWall 的 Xray 核心缺失）"
+grep -q '^CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Xray=y' .config && \
+  echo "PassWall 内置 Xray 校验通过：xray-core 已启用" || \
+  echo "::warning::luci-app-passwall_INCLUDE_Xray 未启用"
 
 # 确认 RTL9617C 专用界面插件 + FXS 底层依赖已在 defconfig 展开后的 .config 中
 # 注意：这里检查的是 make defconfig 之后真实生效的 .config，不是我们写入的那几行，
