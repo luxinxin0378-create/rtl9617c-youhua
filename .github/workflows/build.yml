@@ -290,7 +290,7 @@ jobs:
         run: |
           cd "$CACHE_ROOT"
           # 1) R10 设备树：补 WiFi LED（完整文件固化，仅 R10）
-          DTS="target/linux/rtl9617c/dts/rtl9617c-pt1570-r10-4ge.dts"
+          DTS="target/linux/taurus/dts/rtl9617c-pt1570-r10-4ge.dts"
           SRC_DTS="$GITHUB_WORKSPACE/configs/dts/rtl9617c-pt1570-r10-4ge.dts"
           if [ "$PROFILE" = "youhua_pt1570_r10_4ge" ] && [ -f "$SRC_DTS" ]; then
             cp -f "$SRC_DTS" "$DTS"
@@ -418,7 +418,7 @@ jobs:
               try_build "verbose" -j1 V=s
             fi
           fi
-          FIRMWARE_DIR=bin/targets/rtl9617c/generic
+          FIRMWARE_DIR=bin/targets/taurus/generic
           ITB_COUNT=$(find "$FIRMWARE_DIR" -maxdepth 1 -name '*.itb' -type f 2>/dev/null | wc -l)
           if [ "$ITB_COUNT" -lt 1 ]; then
             echo "::group::失败定位"
@@ -467,7 +467,7 @@ jobs:
         id: organize
         if: ${{ steps.compile.outputs.status == 'success' }}
         run: |
-          cd "$CACHE_ROOT/bin/targets/rtl9617c/generic"
+          cd "$CACHE_ROOT/bin/targets/taurus/generic"
           rm -rf packages
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"

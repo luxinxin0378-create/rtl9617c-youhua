@@ -38,6 +38,7 @@
 
 		lan_deepq: lan-deepq@c000000 {
 			reg = <0 0x0c000000 0 0x01500000>;
+			no-map;
 		};
 		tz-smc@eeff000 {
 			reg = <0 0x0eeff000 0 0x1000>;
@@ -239,6 +240,7 @@
 		ieee80211-freq-limit = <5150000 5900000>;
 		nvmem-cells = <&wifi_cal_radio0>;
 		nvmem-cell-names = "wifi-calibration";
+
 		leds {
 			#address-cells = <1>;
 			#size-cells = <0>;
@@ -266,6 +268,7 @@
 		realtek,rfe-type = <50>;
 		nvmem-cells = <&wifi_cal_radio1>;
 		nvmem-cell-names = "wifi-calibration";
+
 		leds {
 			#address-cells = <1>;
 			#size-cells = <0>;
