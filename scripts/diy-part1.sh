@@ -122,21 +122,6 @@ ipt2socks
 microsocks
 "
 
-# 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
-for pkg in $HELLOWORLD_PKGS; do
-  if [ -d "$HELLOWORLD_DIR/$pkg" ] && [ -f "$HELLOWORLD_DIR/$pkg/Makefile" ]; then
-    # 上游 feeds 已有同名包时，去掉 package/feeds/*/<pkg> 链接。
-    # OpenWrt 扫描阶段 package/custom/<pkg> 会覆盖 feeds 同名包（scan.awk 的
-    # override 机制：非 feeds 前缀的同名包优先），因此保留 feeds 实体目录不动，
-    # 以免 feeds 里其它包的依赖找不到源码。
-    rm -rf "package/feeds"/*/"$pkg" 2>/dev/null || true
-    rm -rf "$PKG_DIR/$pkg"
-    cp -r "$HELLOWORLD_DIR/$pkg" "$PKG_DIR/$pkg"
-  else
-    echo "::warning::helloworld 缺少包目录 $pkg"
-  fi
-done
-
 # simple-obfs 源码包是 GitHub 动态生成的 git archive，哈希会随 GitHub 侧变化；
 # helloworld 的旧 PKG_MIRROR_HASH 会导致下载校验失败。这里用上游 feeds 里
 # 已更新的哈希（同一个 commit）覆盖 helloworld 的旧值。
@@ -155,6 +140,22 @@ if [ -f "$PKG_DIR/simple-obfs/Makefile" ] && [ -n "$SO_SRC" ]; then
 else
   echo "::warning::未找到上游 simple-obfs 作为哈希来源"
 fi
+
+# 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
+for pkg in $HELLOWORLD_PKGS; do
+  if [ -d "$HELLOWORLD_DIR/$pkg" ] && [ -f "$HELLOWORLD_DIR/$pkg/Makefile" ]; then
+    # 上游 feeds 已有同名包时，去掉 package/feeds/*/<pkg> 链接。
+    # OpenWrt 扫描阶段 package/custom/<pkg> 会覆盖 feeds 同名包（scan.awk 的
+    # override 机制：非 feeds 前缀的同名包优先），因此保留 feeds 实体目录不动，
+    # 以免 feeds 里其它包的依赖找不到源码。
+    rm -rf "package/feeds"/*/"$pkg" 2>/dev/null || true
+    rm -rf "$PKG_DIR/$pkg"
+    cp -r "$HELLOWORLD_DIR/$pkg" "$PKG_DIR/$pkg"
+  else
+    echo "::warning::helloworld 缺少包目录 $pkg"
+  fi
+done
+
 echo "✅ helloworld 核心包已拷贝到 $PKG_DIR"
 
 # helloworld 克隆目录里的 .git 对编译无用，删掉避免被扫描/占空间
