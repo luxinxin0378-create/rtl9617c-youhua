@@ -136,6 +136,25 @@ for pkg in $HELLOWORLD_PKGS; do
     echo "::warning::helloworld 缺少包目录 $pkg"
   fi
 done
+
+# simple-obfs 源码包是 GitHub 动态生成的 git archive，哈希会随 GitHub 侧变化；
+# helloworld 的旧 PKG_MIRROR_HASH 会导致下载校验失败。这里用上游 feeds 里
+# 已更新的哈希（同一个 commit）覆盖 helloworld 的旧值。
+SO_SRC=""
+for d in package/feeds/*/simple-obfs; do
+  [ -f "$d/Makefile" ] && { SO_SRC="$d"; break; }
+done
+if [ -f "$PKG_DIR/simple-obfs/Makefile" ] && [ -n "$SO_SRC" ]; then
+  SO_HASH=$(grep -m1 '^PKG_MIRROR_HASH:=' "$SO_SRC/Makefile" | cut -d= -f2 | tr -d ' ')
+  if [ -n "$SO_HASH" ]; then
+    sed -i "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=$SO_HASH|" "$PKG_DIR/simple-obfs/Makefile"
+    echo "✅ simple-obfs 哈希已同步上游: $SO_HASH"
+  else
+    echo "::warning::上游 simple-obfs 未找到 MIRROR_HASH，保持 helloworld 原值"
+  fi
+else
+  echo "::warning::未找到上游 simple-obfs 作为哈希来源"
+fi
 echo "✅ helloworld 核心包已拷贝到 $PKG_DIR"
 
 # helloworld 克隆目录里的 .git 对编译无用，删掉避免被扫描/占空间
