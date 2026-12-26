@@ -1,15 +1,19 @@
 #!/bin/bash
 # ================================================
-# diy-part1.sh —— 拉取可选 LuCI 插件到 package/custom
+# diy-part1.sh —— 拉取可选 LuCI 插件与 SSR Plus 核心包源码
 # 运行目录：上游源码根目录；时机：feeds install 之后、加载 .config 之前
 #
 # 本仓库固定拉取：
-#   luci-app-passwall  —— 只装 LuCI 界面，代理核心由用户自行下载
-#   luci-app-openclash —— 只装 LuCI 界面，clash 核心由用户自行下载
+#   luci-app-openclash  —— 只装 LuCI 界面，clash 核心由用户自行下载
+#   helloworld (fw876)  —— SSR Plus 最新版（luci-app-ssr-plus）及其
+#                           代理核心包（xray-core / mihomo /
+#                           shadowsocks-rust / shadowsocksr-libev /
+#                           chinadns-ng / mosdns / shadow-tls /
+#                           naiveproxy / simple-obfs / v2ray-plugin /
+#                           lua-neturl 等），全部编译进固件
 #
 # ⚠ 拉进 package/custom 只是让包可被索引；还需要
 #   CONFIG_PACKAGE_<包名>=y 写进 configs/common.config 才会真正编译。
-#   PassWall 的核心开关在 common.config 里显式设为 n（见该文件说明）。
 # ================================================
 
 set -u
@@ -19,7 +23,6 @@ mkdir -p "$PKG_DIR"
 
 # name|repo|branch|subdir(可空)
 PLUGINS="
-luci-app-passwall|https://github.com/Openwrt-Passwall/openwrt-passwall|main|luci-app-passwall
 luci-app-openclash|https://github.com/vernesong/OpenClash|master|luci-app-openclash
 "
 
@@ -77,6 +80,67 @@ EOF
 # 旧 linkease/ddnsto-openwrt 已停止维护（0.3.x 二进制不可用、界面英文且缺少
 # 新功能），不再从该仓库拉取，也不再改写二进制版本/下载源。
 
+# ---- SSR Plus（fw876/helloworld dev 分支）----
+# 上游固定 feeds 已有部分核心（xray-core / shadowsocks-rust / mosdns /
+# chinadns-ng / shadow-tls / naiveproxy / simple-obfs / v2ray-plugin /
+# 3proxy / ipt2socks / microsocks / dns2tcp / v2ray-geodata），但
+# mihomo / shadowsocksr-libev / lua-neturl / luci-app-ssr-plus 只在
+# helloworld 里，且 helloworld 的 xray-core、shadowsocks-rust、mosdns、
+# v2ray-plugin 版本更新，所以统一用 helloworld 的版本。
+#
+# 做法：把 helloworld 所需包目录直接拷到 package/custom/<包名>。
+# 若上游 feeds 已有同名包（xray-core 等），则先删掉 feeds 里的同名目录，
+# 避免 Kconfig 重名；不整仓库索引，避免 30 多个包引入冲突 Kconfig。
+HELLOWORLD_DIR="$PKG_DIR/helloworld-feed"
+if [ ! -d "$HELLOWORLD_DIR/luci-app-ssr-plus" ]; then
+  rm -rf "$HELLOWORLD_DIR"
+  if git clone --depth 1 -b dev https://github.com/fw876/helloworld.git "$HELLOWORLD_DIR" >/dev/null 2>&1; then
+    echo "✅ helloworld feed -> $HELLOWORLD_DIR ($(git -C "$HELLOWORLD_DIR" rev-parse --short HEAD 2>/dev/null))"
+  else
+    echo "::warning::helloworld 拉取失败，跳过"
+  fi
+else
+  echo "跳过 helloworld：已存在"
+fi
+
+# 所需包目录（其余 helloworld 包不安装，避免 Kconfig 冲突）
+HELLOWORLD_PKGS="
+luci-app-ssr-plus
+xray-core
+mihomo
+shadowsocks-rust
+shadowsocksr-libev
+chinadns-ng
+mosdns
+shadow-tls
+naiveproxy
+simple-obfs
+v2ray-plugin
+lua-neturl
+dns2tcp
+ipt2socks
+microsocks
+"
+
+# 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
+for pkg in $HELLOWORLD_PKGS; do
+  if [ -d "$HELLOWORLD_DIR/$pkg" ] && [ -f "$HELLOWORLD_DIR/$pkg/Makefile" ]; then
+    # 上游 feeds 已有同名包时，去掉 package/feeds/*/<pkg> 链接。
+    # OpenWrt 扫描阶段 package/custom/<pkg> 会覆盖 feeds 同名包（scan.awk 的
+    # override 机制：非 feeds 前缀的同名包优先），因此保留 feeds 实体目录不动，
+    # 以免 feeds 里其它包的依赖找不到源码。
+    rm -rf "package/feeds"/*/"$pkg" 2>/dev/null || true
+    rm -rf "$PKG_DIR/$pkg"
+    cp -r "$HELLOWORLD_DIR/$pkg" "$PKG_DIR/$pkg"
+  else
+    echo "::warning::helloworld 缺少包目录 $pkg"
+  fi
+done
+echo "✅ helloworld 核心包已拷贝到 $PKG_DIR"
+
+# helloworld 克隆目录里的 .git 对编译无用，删掉避免被扫描/占空间
+rm -rf "$HELLOWORLD_DIR/.git" 2>/dev/null || true
+
 # ---- QModem：整个仓库作为 feed 拉取（多包子目录结构）----
 QMODEM_DIR="$PKG_DIR/qmodem-feed"
 if [ ! -d "$QMODEM_DIR/application/qmodem" ]; then
@@ -107,4 +171,4 @@ else
   echo "::warning::未找到 $RUST_MK，跳过 rust 修复"
 fi
 
-echo "diy-part1.sh 完成（passwall / openclash 界面 + QModem + rust 修复）"
+echo "diy-part1.sh 完成（openclash 界面 + helloworld/SSR Plus 全核心 + QModem + rust 修复）"

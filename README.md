@@ -24,9 +24,9 @@
 ## 内置插件
 
 - **RTL9617C 专属**：PON/ONU 管理、PE 协处理器看板、智能硬件流控 v2（含 VPN 硬件加速、流量镜像、防火墙）
-- **代理界面**：`luci-app-passwall` + `luci-app-openclash` 的 **LuCI 界面已内置**
+- **代理插件**：`luci-app-ssr-plus`（SSR Plus 最新版 v198.8，来自 [fw876/helloworld](https://github.com/fw876/helloworld) dev 分支）+ `luci-app-openclash` 的 **LuCI 界面已内置**
 
-> **注意**：为控制体积，PassWall / OpenClash 的**代理核心（xray、sing-box、clash 等）均未编译进固件**。刷机后需在插件里自行下载/上传核心，否则无法科学上网。这样做固件体积能小 20–40 MB。
+> **SSR Plus 的代理核心已全部编译进固件**：Xray-core、Mihomo（Clash）、Shadowsocks-Rust（sslocal/ssserver）、ShadowsocksR-libev（ssr-local/ssr-redir/ssr-server）、ChinaDNS-NG、MosDNS、Shadow-TLS、NaiveProxy、Simple-Obfs、v2ray-plugin、3proxy（HTTP 代理）、ipt2socks、microsocks、dns2tcp、v2ray-geoip/geosite。刷机后开箱即用，无需再下载核心（仅 `kcptun-client` 无可用源码包未编入）。OpenClash 仍只装界面，clash 核心需自行下载。
 
 ## 怎么编译
 
