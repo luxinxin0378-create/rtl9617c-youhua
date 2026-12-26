@@ -122,24 +122,11 @@ ipt2socks
 microsocks
 "
 
-# simple-obfs 源码包是 GitHub 动态生成的 git archive，哈希会随 GitHub 侧变化；
-# helloworld 的旧 PKG_MIRROR_HASH 会导致下载校验失败。这里用上游 feeds 里
-# 已更新的哈希（同一个 commit）覆盖 helloworld 的旧值。
-SO_SRC=""
-for d in package/feeds/*/simple-obfs; do
-  [ -f "$d/Makefile" ] && { SO_SRC="$d"; break; }
-done
-if [ -f "$PKG_DIR/simple-obfs/Makefile" ] && [ -n "$SO_SRC" ]; then
-  SO_HASH=$(grep -m1 '^PKG_MIRROR_HASH:=' "$SO_SRC/Makefile" | cut -d= -f2 | tr -d ' ')
-  if [ -n "$SO_HASH" ]; then
-    sed -i "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=$SO_HASH|" "$PKG_DIR/simple-obfs/Makefile"
-    echo "✅ simple-obfs 哈希已同步上游: $SO_HASH"
-  else
-    echo "::warning::上游 simple-obfs 未找到 MIRROR_HASH，保持 helloworld 原值"
-  fi
-else
-  echo "::warning::未找到上游 simple-obfs 作为哈希来源"
-fi
+# simple-obfs 源码包（GitHub 动态生成的 git archive）哈希会随 GitHub 侧变化：
+# helloworld dev 的 7a0154... 与上游 feeds 的 bc97eb... 都与 GitHub 实际 tar.gz
+# 不符，下载校验失败。这里直接用实测 sha256 覆盖（同一 PKG_SOURCE_VERSION
+# 486bebd9208539058e57e23a12f23103016e09b4）。
+SO_HASH="d717dc3389955633a2155b53a280c3982e30f7f890df9b4a32961040282fbf26"
 
 # 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
 for pkg in $HELLOWORLD_PKGS; do
@@ -151,6 +138,10 @@ for pkg in $HELLOWORLD_PKGS; do
     rm -rf "package/feeds"/*/"$pkg" 2>/dev/null || true
     rm -rf "$PKG_DIR/$pkg"
     cp -r "$HELLOWORLD_DIR/$pkg" "$PKG_DIR/$pkg"
+    if [ "$pkg" = "simple-obfs" ] && [ -f "$PKG_DIR/simple-obfs/Makefile" ]; then
+      sed -i "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=$SO_HASH|" "$PKG_DIR/simple-obfs/Makefile"
+      echo "✅ simple-obfs 哈希已写入实测值: $SO_HASH"
+    fi
   else
     echo "::warning::helloworld 缺少包目录 $pkg"
   fi
