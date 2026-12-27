@@ -125,8 +125,10 @@ microsocks
 # simple-obfs 源码包（GitHub 动态生成的 git archive）问题：
 #   1) helloworld dev / 上游 feeds 的 PKG_MIRROR_HASH 都与 GitHub 当前 tarball 不符；
 #   2) dl_github_archive.py 不支持子模块（simple-obfs 依赖 libcork 子模块）。
-# 处理：PKG_MIRROR_HASH:=skip 跳过哈希校验；PKG_SOURCE_MIRROR:=0 让下载走 rawgit
-# 分支（git clone + git submodule update --init --recursive），把 libcork 带进来。
+# 处理：PKG_MIRROR_HASH:=skip 跳过哈希校验；PKG_SOURCE_MIRROR:=0 跳过镜像下载；
+# 不设 PKG_SOURCE_SUBMODULES:=skip，让 dl_github_archive.py 检测到子模块后
+# 自动 fallback 到 rawgit 分支（git clone + git submodule update --init --recursive），
+# 把 libcork 带进来，再由 skip 跳过哈希校验。
 SO_HASH="skip"
 
 # 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
@@ -142,7 +144,7 @@ for pkg in $HELLOWORLD_PKGS; do
     if [ "$pkg" = "simple-obfs" ] && [ -f "$PKG_DIR/simple-obfs/Makefile" ]; then
       sed -i "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=$SO_HASH|" "$PKG_DIR/simple-obfs/Makefile"
       sed -i "/^PKG_SOURCE_MIRROR:=/d; /^PKG_SOURCE_SUBMODULES:=/d" "$PKG_DIR/simple-obfs/Makefile"
-      sed -i "/^PKG_SOURCE_PROTO:=/a PKG_SOURCE_MIRROR:=0\nPKG_SOURCE_SUBMODULES:=skip" "$PKG_DIR/simple-obfs/Makefile"
+      sed -i "/^PKG_SOURCE_PROTO:=/a PKG_SOURCE_MIRROR:=0" "$PKG_DIR/simple-obfs/Makefile"
       grep -q '^PKG_MIRROR_HASH:=skip' "$PKG_DIR/simple-obfs/Makefile" || echo "::warning::simple-obfs 哈希 skip 未写入"
       grep -q '^PKG_SOURCE_MIRROR:=0' "$PKG_DIR/simple-obfs/Makefile" || echo "::warning::simple-obfs 镜像开关未写入"
       echo "✅ simple-obfs 已设为: 跳过哈希校验 + rawgit 拉子模块"
@@ -154,8 +156,10 @@ done
 
 echo "✅ helloworld 核心包已拷贝到 $PKG_DIR"
 
-# helloworld 克隆目录里的 .git 对编译无用，删掉避免被扫描/占空间
-rm -rf "$HELLOWORLD_DIR/.git" 2>/dev/null || true
+# 所有需要的包已拷到 package/custom/<pkg>，删掉克隆目录，
+# 避免 package/custom/helloworld-feed/<pkg> 被 OpenWrt 扫描出第二套同名包
+# （尤其是仍带旧哈希的 helloworld-feed/simple-obfs）
+rm -rf "$HELLOWORLD_DIR" 2>/dev/null || true
 
 # ---- QModem：整个仓库作为 feed 拉取（多包子目录结构）----
 QMODEM_DIR="$PKG_DIR/qmodem-feed"
