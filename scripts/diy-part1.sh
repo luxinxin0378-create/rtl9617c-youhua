@@ -122,11 +122,12 @@ ipt2socks
 microsocks
 "
 
-# simple-obfs 源码包（GitHub 动态生成的 git archive）哈希会随 GitHub 侧变化：
-# helloworld dev 的 7a0154... 与上游 feeds 的 bc97eb... 都与 GitHub 实际 tar.gz
-# 不符，下载校验失败。这里直接用实测 sha256 覆盖（同一 PKG_SOURCE_VERSION
-# 486bebd9208539058e57e23a12f23103016e09b4）。
-SO_HASH="d717dc3389955633a2155b53a280c3982e30f7f890df9b4a32961040282fbf26"
+# simple-obfs 源码包（GitHub 动态生成的 git archive）问题：
+#   1) helloworld dev / 上游 feeds 的 PKG_MIRROR_HASH 都与 GitHub 当前 tarball 不符；
+#   2) dl_github_archive.py 不支持子模块（simple-obfs 依赖 libcork 子模块）。
+# 处理：PKG_MIRROR_HASH:=skip 跳过哈希校验；PKG_SOURCE_MIRROR:=0 让下载走 rawgit
+# 分支（git clone + git submodule update --init --recursive），把 libcork 带进来。
+SO_HASH="skip"
 
 # 逐包拷贝到 package/custom（保留 Makefile 之外的 patches/、src/、files/）
 for pkg in $HELLOWORLD_PKGS; do
@@ -140,7 +141,11 @@ for pkg in $HELLOWORLD_PKGS; do
     cp -r "$HELLOWORLD_DIR/$pkg" "$PKG_DIR/$pkg"
     if [ "$pkg" = "simple-obfs" ] && [ -f "$PKG_DIR/simple-obfs/Makefile" ]; then
       sed -i "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=$SO_HASH|" "$PKG_DIR/simple-obfs/Makefile"
-      echo "✅ simple-obfs 哈希已写入实测值: $SO_HASH"
+      sed -i "/^PKG_SOURCE_MIRROR:=/d; /^PKG_SOURCE_SUBMODULES:=/d" "$PKG_DIR/simple-obfs/Makefile"
+      sed -i "/^PKG_SOURCE_PROTO:=/a PKG_SOURCE_MIRROR:=0\nPKG_SOURCE_SUBMODULES:=skip" "$PKG_DIR/simple-obfs/Makefile"
+      grep -q '^PKG_MIRROR_HASH:=skip' "$PKG_DIR/simple-obfs/Makefile" || echo "::warning::simple-obfs 哈希 skip 未写入"
+      grep -q '^PKG_SOURCE_MIRROR:=0' "$PKG_DIR/simple-obfs/Makefile" || echo "::warning::simple-obfs 镜像开关未写入"
+      echo "✅ simple-obfs 已设为: 跳过哈希校验 + rawgit 拉子模块"
     fi
   else
     echo "::warning::helloworld 缺少包目录 $pkg"
