@@ -195,4 +195,18 @@ else
   echo "::warning::未找到 $RUST_MK，跳过 rust 修复"
 fi
 
+# ---- Rust 离线 crates 修复 ----
+# 上游 include/rust-package.mk 强制 cargo --offline，要求每个 Rust 包源码
+# 带 vendor tarball；但 helloworld 的 shadowsocks-rust / shadow-tls 用的是
+# GitHub 上游 release tarball（无 vendor/ 与 .cargo/config.toml），导致
+# 'no matching package named aes / anyhow found (crates.io index)'。
+# 去掉全局 --offline，让 cargo 在线拉取 Cargo.lock 锁定的 crates。
+RUST_PKG_MK="include/rust-package.mk"
+if [ -f "$RUST_PKG_MK" ] && grep -q 'CARGO_PKG_ARGS = $(if $(PKG_SKIP_DOWNLOAD),,--offline)' "$RUST_PKG_MK"; then
+  sed -i 's|CARGO_PKG_ARGS = $(if $(PKG_SKIP_DOWNLOAD),,--offline)|CARGO_PKG_ARGS =|' "$RUST_PKG_MK"
+  echo "✅ rust-package.mk 已去掉全局 --offline（允许在线拉取 crates.io 依赖）"
+else
+  echo "::warning::未找到 rust-package.mk 的 --offline 定义，跳过 Rust 修复"
+fi
+
 echo "diy-part1.sh 完成（openclash 界面 + helloworld/SSR Plus 全核心 + QModem + rust 修复）"
