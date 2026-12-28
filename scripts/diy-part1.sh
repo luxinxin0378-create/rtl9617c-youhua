@@ -103,6 +103,9 @@ else
   echo "跳过 helloworld：已存在"
 fi
 
+# mihomo / xray-core 的 Makefile 硬编码 $(STAGING_DIR_HOST)/bin/upx，
+# 需使用 helloworld 自带 upx（Host/Install 装到该路径），而不是
+# ImmortalWrt packages 的 upx（装到 staging_dir/hostpkg/bin）。
 # 所需包目录（其余 helloworld 包不安装，避免 Kconfig 冲突）
 HELLOWORLD_PKGS="
 luci-app-ssr-plus
@@ -120,6 +123,7 @@ lua-neturl
 dns2tcp
 ipt2socks
 microsocks
+upx
 "
 
 # simple-obfs 源码包（GitHub 动态生成的 git archive）问题：
