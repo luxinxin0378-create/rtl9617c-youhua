@@ -53,7 +53,7 @@ fi
 mkdir -p files/etc/config
 if [ -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" ]; then
   cp -f "$GITHUB_WORKSPACE/configs/static/etc/config/luci" files/etc/config/luci
-  echo "✅ 静态固化 /etc/config/luci（语言 zh-cn + Argon 主题）"
+  echo "✅ 静态固化 /etc/config/luci（语言 zh-cn + 默认 MaoFan，多主题可切换）"
 fi
 
 # 时区数据库与无线工具（供 LuCI 与运行期能力检测使用）

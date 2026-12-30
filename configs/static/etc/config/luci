@@ -1,5 +1,30 @@
-
 config core 'main'
 	option lang 'zh-cn'
-	option mediaurlbase '/luci-static/argon'
+	option mediaurlbase '/luci-static/maofan'
 	option resourcebase '/luci-static/resources'
+	option ubuspath '/ubus/'
+	option pollinterval '5'
+
+config internal 'languages'
+
+config internal 'sauth'
+	option sessionpath '/tmp/luci-sessions'
+	option sessiontime '3600'
+
+config internal 'ccache'
+	option enable '1'
+
+# 预注册全部已装主题：LuCI「系统 → 系统 → 语言和界面 → Design」下拉
+# 据此列出可切换主题；同时避免各主题的 uci-defaults 覆盖默认 MaoFan。
+config internal 'themes'
+	option Maofan '/luci-static/maofan'
+	option Argon '/luci-static/argon'
+	option Bootstrap '/luci-static/bootstrap'
+	option BootstrapDark '/luci-static/bootstrap-dark'
+	option BootstrapLight '/luci-static/bootstrap-light'
+
+config internal 'apply'
+	option rollback '90'
+	option holdoff '4'
+	option timeout '5'
+	option display '1.5'

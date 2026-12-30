@@ -105,3 +105,9 @@ grep -q '^CONFIG_PACKAGE_luci-app-openclash=y' .config || \
 # 确认 autocore（概览页 CPU 频率/温度）已启用
 grep -q '^CONFIG_PACKAGE_autocore=y' .config || \
   echo "::warning::autocore 未启用（概览页将不显示 CPU 频率/温度）"
+
+# 确认 MaoFan 主题与仪表盘组件已启用
+for p in luci-theme-maofan luci-app-maofan maofan-data nlbwmon; do
+  grep -q "^CONFIG_PACKAGE_${p}=y" .config || \
+    echo "::warning::MaoFan 组件 ${p} 未启用"
+done

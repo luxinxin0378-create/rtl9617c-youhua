@@ -27,6 +27,11 @@
 - **代理插件**：`luci-app-ssr-plus`（SSR Plus 最新版 v198.8，来自 [fw876/helloworld](https://github.com/fw876/helloworld) dev 分支）+ `luci-app-openclash` 的 **LuCI 界面已内置**
 
 > **SSR Plus 的代理核心已全部编译进固件**：Xray-core、Mihomo（Clash）、Shadowsocks-Rust（sslocal/ssserver）、ShadowsocksR-libev（ssr-local/ssr-redir/ssr-server）、ChinaDNS-NG、MosDNS、Shadow-TLS、NaiveProxy、Simple-Obfs、v2ray-plugin、3proxy（HTTP 代理）、ipt2socks、microsocks、dns2tcp、v2ray-geoip/geosite。刷机后开箱即用，无需再下载核心（仅 `kcptun-client` 无可用源码包未编入）。OpenClash 仍只装界面，clash 核心需自行下载。
+## 主题与自由切换
+
+- 内置 **MaoFan（猫点饭）v1.3.6** 主题与家庭网络仪表盘（`luci-theme-maofan` + `luci-app-maofan` + `maofan-data` + 静态固化 `maofan-stun` + `nlbwmon`），默认主题即为 MaoFan。
+- 同时保留 **Argon** 与 **Bootstrap**（含深色/浅色变体）。进入 LuCI **系统 → 系统 → 语言和界面 → Design** 下拉，即可在 MaoFan / Argon / Bootstrap 之间自由切换，无需额外插件或开机脚本；选择结果保存在 `/etc/config/luci`，保留配置升级时不会被重置。
+
 
 ## 怎么编译
 

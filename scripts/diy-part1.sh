@@ -209,4 +209,33 @@ else
   echo "::warning::未找到 rust-package.mk 的 --offline 定义，跳过 Rust 修复"
 fi
 
-echo "diy-part1.sh 完成（openclash 界面 + helloworld/SSR Plus 全核心 + QModem + rust 修复）"
+# ---- MaoFan（猫点饭）主题与家庭网络仪表盘 v1.3.6 ----
+# 三件套均为架构无关纯文件包（PKGARCH:=all），依赖 luci-base / ucode /
+# rpcd 已在固件中；maofan-stun 为预编译 aarch64 二进制，静态固化进
+# maofan-data，NAT 类型检测开箱即用，无需开机在线下载。
+MAOFAN_VER="v1.3.6"
+MAOFAN_TMP="$(mktemp -d)/maofan"
+if git clone --depth 1 -b "$MAOFAN_VER" https://github.com/huladabang/luci-theme-maofan.git "$MAOFAN_TMP" >/dev/null 2>&1; then
+  for pkg in luci-theme-maofan luci-app-maofan maofan-data; do
+    if [ -f "$MAOFAN_TMP/packages/$pkg/Makefile" ]; then
+      rm -rf "package/feeds"/*/"$pkg" 2>/dev/null || true
+      rm -rf "$PKG_DIR/$pkg"
+      cp -r "$MAOFAN_TMP/packages/$pkg" "$PKG_DIR/$pkg"
+      echo "✅ $pkg -> $PKG_DIR/$pkg ($MAOFAN_VER)"
+    else
+      echo "::warning::MaoFan 缺少包目录 $pkg"
+    fi
+  done
+  STUN="$PKG_DIR/maofan-data/root/usr/libexec/maofan-stun"
+  if curl -fsSL --retry 3 "https://github.com/huladabang/luci-theme-maofan/releases/download/$MAOFAN_VER/maofan-stun-linux-arm64" -o "$STUN" 2>/dev/null; then
+    chmod 0755 "$STUN"
+    echo "✅ maofan-stun (aarch64) 已静态固化"
+  else
+    echo "::warning::maofan-stun 下载失败，将回退 ucode-mod-socket 实现"
+  fi
+  rm -rf "$MAOFAN_TMP"
+else
+  echo "::warning::MaoFan $MAOFAN_VER 拉取失败，跳过"
+fi
+
+echo "diy-part1.sh 完成（openclash 界面 + helloworld/SSR Plus 全核心 + QModem + MaoFan 主题 + rust 修复）"
